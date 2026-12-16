@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Takım haritası</title>
+<meta name="claude:search" content="Türkiye'deki Süper Lig, 1. Lig ve 2. Lig tekerlekli sandalye basketbol takımlarını şehirlerine göre gösteren interaktif harita. Lige göre süzülür, şehre dokununca takımlar ve ligleri listelenir. Wheelchair basketball team map.">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0f1a2b;--panel:#17263d;--line:#2d4363;--ink:#f1f5fb;--mute:#a9bbd4;--ball:#ff7a1a;--ok:#3fd0b5}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.5 Barlow,system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:24px 16px 40px}
+h1,h2{font-family:'Barlow Condensed',Impact,sans-serif;margin:0;line-height:1.1}
+h1{font-size:clamp(40px,8vw,64px);text-transform:uppercase}h1 span{color:var(--ball)}
+h2{font-size:32px;color:var(--ball)}
+svg{width:100%;height:auto;background:var(--panel);border-radius:12px;display:block;margin-top:14px}
+.land{fill:#263c5e;stroke:#6d87ad;stroke-width:1.5;stroke-linejoin:round}
+.c{cursor:pointer}.c circle{fill:var(--ink)}.c .n{fill:#0f1a2b;font:700 15px 'Barlow Condensed',sans-serif;text-anchor:middle;dominant-baseline:central}
+.c .t{fill:var(--ink);font:600 14px Barlow,sans-serif;text-anchor:middle;paint-order:stroke;stroke:var(--panel);stroke-width:4px}
+.c.on circle{fill:var(--ball)}.c:focus-visible{outline:2px solid var(--ok)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+button{font:600 15px Barlow,system-ui,sans-serif;color:var(--ink);background:none;border:1px solid var(--line);border-radius:6px;padding:8px 12px;cursor:pointer}
+button[aria-pressed="true"]{background:var(--ball);border-color:var(--ball);color:#10161f}
+button:focus-visible{outline:3px solid var(--ok);outline-offset:2px}
+ul{list-style:none;padding:0;margin:8px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:8px}
+li{background:var(--panel);border-left:4px solid var(--ok);border-radius:6px;padding:10px 12px}
+small{display:block;color:var(--mute);margin-top:24px}a{color:var(--ok)}
+.scroll{overflow-x:auto;margin-top:14px;border-radius:12px}.scroll svg{margin:0;min-width:760px}
+.l1{--k:#ff7a1a}.l2{--k:#3fd0b5}.l3{--k:#b9a2ff}
+li{border-left-color:var(--k)}li b{display:block;color:var(--k);font-size:14px}li span{color:var(--mute);font-size:14px}
+.c .dot{stroke:none}.hint{font-size:14px;color:var(--mute);margin:8px 0 0}
+</style>
+</head>
+<body>
+<main>
+<h1>Takım <span>haritası</span></h1>
+<p>Tekerlekli sandalye basketbolu: Süper Lig, 1. Lig ve 2. Lig. Ligi seçin, şehre dokunun.</p>
+<div class="row" id="ligs" role="group" aria-label="Lig"></div>
+<p class="hint">2. Lig'de 2026–27 grupları bulunamadı. Gösterilen, 2025–26 takımlarından 1. Lig'e çıkanlar düşülmüş listedir.</p>
+<div class="scroll"><svg id="map" viewBox="0 0 1000 520" role="group" aria-label="Takımların şehirlerini gösteren şematik harita"></svg></div>
+<div class="row"><button id="all">Tüm şehirler</button></div>
+<div aria-live="polite"><h2 id="h"></h2><ul id="ul"></ul></div>
+<small>Harita şematiktir ve sınırlar yaklaşıktır. Bazı şehirler kulüp adından çıkarılmıştır. Kaynaklar: <a href="https://bjk.com.tr/tr/haber/94841">Süper Lig fikstürü (BJK)</a>, 1. Lig <a href="https://www.istanbulses.com/tuzlali-genc-sporculardan-super-lig-hedefindeki-takima-moral-ziyareti-124062h.htm">A grubu</a> ve <a href="https://haber49.net/mus-beskin-ilk-mac-tarihi-belli-oldu">B grubu</a> haberleri, <a href="https://engelsizbasket.net/tsb-ligleri/">engelsizbasket 2025–26 2. Lig fikstürleri</a>.</small>
+</main>
+<script>
+const xy=(lon,lat)=>[((lon-25.5)*50+12).toFixed(1),((42.3-lat)*64.4+6).toFixed(1)];
+const path=s=>'M'+s.split(' ').map(p=>xy(...p.split(',').map(Number)).join(' ')).join('L')+'Z';
+const LAND=[
+"29.1,41.2 29.6,41.18 30.6,41.1 31.4,41.3 31.8,41.45 32.4,41.75 33.8,41.97 35.15,42.03 35.9,41.7 36.3,41.3 37.3,41.13 37.9,41 38.4,40.92 39.7,41 40.5,41.05 41.55,41.52 42.5,41.45 43.45,41.1 43.7,40.75 43.6,40.1 44.8,39.7 44.4,39.4 44.05,39.4 44.4,38.4 44.2,37.9 44.8,37.15 44.3,37 43.3,37.35 42.35,37.1 41.2,37.07 40.2,36.9 39,36.7 38.2,36.85 37,36.65 36.6,36.2 36.15,35.85 35.95,36.1 35.8,36.3 36.15,36.6 36.1,36.9 35.8,36.75 35.35,36.55 34.6,36.8 33.9,36.3 32.8,36.02 32,36.55 30.7,36.88 30.55,36.5 30.15,36.3 29.6,36.15 29.1,36.6 28.3,36.8 27.4,36.7 28.3,37.02 27.4,37 27.25,37.35 27.25,37.85 26.3,38.3 26.5,38.65 27.1,38.45 26.75,38.7 26.7,39.3 26.95,39.55 26.1,39.48 26.2,40 26.7,40.4 27.9,40.35 29.1,40.42 28.8,40.55 29.3,40.68 29.9,40.75 29.25,40.85 29.05,41.02",
+"26.04,40.73 26.7,40.6 26.2,40.05 26.75,40.42 27.5,40.97 28.2,41.07 28.95,41 29.08,41.22 28,41.55 28,41.98 27,42.05 26.35,41.75 26.6,41.35 26.3,40.9",
+"32.27,35.05 32.9,35.1 32.92,35.4 33.7,35.35 34.6,35.7 33.95,35.3 34.05,34.98 33,34.57 32.4,34.75"];
+// şehir: boylam, enlem, etiket x, etiket y
+const C={"İstanbul":[28.97,41.03,0,-22],"Ankara":[32.85,39.93,0,28],"İzmir":[27.14,38.42,0,29],"Denizli":[29.09,37.78,0,28],"Karabük":[32.62,41.2,0,-19],"Ordu":[37.88,40.98,0,28],"Samsun":[36.33,41.29,0,-19],"Amasya":[35.83,40.65,0,26],"Yozgat":[34.81,39.82,0,26],"Kayseri":[35.48,38.73,0,26],"Aksaray":[34.03,38.37,0,-18],"Niğde":[34.68,37.97,0,25],"Konya":[32.48,37.87,0,28],"Antalya":[30.7,36.89,0,-20],"Mersin":[34.64,36.8,-18,27],"Adana":[35.32,37.0,-8,-19],"Osmaniye":[36.25,37.07,4,-21],"Hatay":[36.17,36.59,4,28],"Gaziantep":[37.38,37.07,6,29],"Şanlıurfa":[38.8,37.16,0,30],"Mardin":[40.74,37.31,0,28],"Diyarbakır":[40.22,37.91,-6,-20],"Batman":[41.13,37.88,16,-19],"Muş":[41.49,38.73,0,-19],"Hakkari":[43.74,37.57,-4,-19],"Bursa":[29.06,40.19,4,27],"Balıkesir":[27.89,39.65,4,27],"Çanakkale":[26.41,40.15,14,-18],"KKTC":[33.36,35.2,0,30]};
+const L={1:"Süper Lig",2:"1. Lig",3:"2. Lig"};
+const T=[];
+const add=(lig,grp,str)=>str.split(';').forEach(x=>{const[c,n]=x.split(':');T.push({c,n,lig,grp})});
+add(1,'',"İstanbul:Fenerbahçe İstanbul Jet;İstanbul:Beşiktaş Viennalife;İstanbul:Galatasaray Fuzul;İstanbul:Bağcılar Belediyesi ESK;Ankara:TSK Rehabilitasyon Merkezi;İzmir:İzmir Büyükşehir Belediyespor;Denizli:Pamukkale Belediyespor;Karabük:Karabük Demir Kartal;Ordu:Ordu Büyükşehir Belediyespor;Hatay:İskenderun Belediyesi ESK;Gaziantep:Gazişehir Gaziantep;Şanlıurfa:Şanlıurfa Büyükşehir Belediyespor;Diyarbakır:Amedspor;KKTC:KKTC Vakıflar SK");
+add(2,'A grubu',"İstanbul:Tuzla Belediyesi ESK;İstanbul:1453 ESK;İstanbul:Pendik BESK;Antalya:Antalya Büyükşehir Belediyesi SK;Bursa:Bursa BESK;İzmir:Brew Mood 9 Eylül;Balıkesir:Balıkesir Büyükşehir Belediyespor;Konya:Konya ESK");
+add(2,'B grubu',"Şanlıurfa:Astor Enerji Şanlıurfa;Batman:Batman Engelliler SK;Adana:Beta Enerji Adana;Aksaray:68 Aksaray;Gaziantep:Engelsiz Gaziantep;Samsun:Samsun BESK;Muş:Muş BESK");
+add(3,'2025–26 A grubu',"Hakkari:Hakkari Sümbül ESK;Mardin:Kızıltepe Engelliler Birliği;Şanlıurfa:Siverek ESK;Diyarbakır:Diyarbakır 21 BESK");
+add(3,'2025–26 B grubu',"İzmir:Karşıyaka ESK;İstanbul:Engelli Yıldızlar;Çanakkale:Çanakkale Boğazgücü;Konya:Konya Genç ESK");
+add(3,'2025–26 C grubu',"Adana:Martı ESK;Mersin:Akdeniz Belediyesi;Osmaniye:7 Ocak ESK;Osmaniye:Düziçi ESK");
+add(3,'2025–26 D grubu',"Kayseri:Kayseri BESK;Niğde:Niğde Belediye Gücü;Yozgat:Sorgun Engelliler;Amasya:Hayat 05");
+let S={lig:0,sel:null};
+const $=i=>document.getElementById(i),COL={1:'#ff7a1a',2:'#3fd0b5',3:'#b9a2ff'};
+const shown=()=>T.filter(t=>!S.lig||t.lig===S.lig);
+function render(){
+const focus=document.activeElement?.dataset?.map,v=shown();
+$('map').innerHTML=LAND.map(s=>`<path class="land" d="${path(s)}"/>`).join('')+Object.entries(C).map(([n,[lo,la,dx,dy]])=>{
+const t=v.filter(t=>t.c===n);if(!t.length)return'';const[x,y]=xy(lo,la).map(Number),r=t.length>3?16:t.length>1?13:11;
+const ligs=[...new Set(t.map(t=>t.lig))].sort(),fill=n===S.sel?'#f1f5fb':ligs.length===1?COL[ligs[0]]:'#f1f5fb';
+const dots=ligs.length>1?ligs.map((l,i)=>`<circle class="dot" cx="${x+r+2}" cy="${y-6+i*7}" r="3" style="fill:${COL[l]}"/>`).join(''):'';
+return`<g class="c" data-map="${n}" tabindex="0" role="button" aria-label="${n}: ${t.length} takım"><circle cx="${x}" cy="${y}" r="${r}" style="fill:${fill};${n===S.sel?'stroke:#ff5a6a;stroke-width:4':''}"/><text class="n" x="${x}" y="${y}">${t.length}</text>${dots}<text class="t" x="${x+dx}" y="${y+dy}">${n}</text></g>`}).join('');
+if(focus)$('map').querySelector(`[data-map="${focus}"]`)?.focus();
+const list=v.filter(t=>!S.sel||t.c===S.sel).sort((a,b)=>a.lig-b.lig);
+$('h').textContent=`${S.sel||'Tüm şehirler'}: ${list.length} takım`;
+$('ul').innerHTML=list.map(t=>`<li class="l${t.lig}"><b>${L[t.lig]}${t.grp?' · '+t.grp:''}</b>${t.n} <span>· ${t.c}</span></li>`).join('');
+[...$('ligs').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===S.lig));
+}
+function start(d){
+S={...S,...d};
+['Tümü',L[1],L[2],L[3]].forEach((n,i)=>{const b=document.createElement('button');b.textContent=`${n} (${i?T.filter(t=>t.lig===i).length:T.length})`;if(i)b.style.borderBottom=`4px solid ${COL[i]}`;b.onclick=()=>{S.lig=i;if(!shown().some(t=>t.c===S.sel))S.sel=null;render()};$('ligs').append(b)});
+const pick=e=>{const g=e.target.closest('.c');if(g){S.sel=g.dataset.map;render()}};
+$('map').onclick=pick;$('map').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(e)}};
+$('all').onclick=()=>{S.sel=null;render()};
+render();
+}
+window.claude?.hot?.snapshot(()=>S);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+</script>
+</body>
+</html>
